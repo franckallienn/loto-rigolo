@@ -17,9 +17,6 @@ import time
 
 app = Flask(__name__)
 
-# --- Variables globales de sécurité ---
-DERNIERE_MAJ = 0  # Pour protéger la route /maj contre le spam
-
 # --- LA LIGNE MAGIQUE POUR RENDER (Cache Matplotlib) ---
 os.environ['MPLCONFIGDIR'] = '/tmp'
 
@@ -27,6 +24,9 @@ os.environ['MPLCONFIGDIR'] = '/tmp'
 DOSSIER_APP = os.path.dirname(os.path.abspath(__file__))
 NOM_FICHIER_LOCAL = os.path.join(DOSSIER_APP, "loto_historique.csv")
 FICHIER_COMPTEUR = os.path.join(DOSSIER_APP, "compteur.txt")
+
+# ✅ NOUVEAU : Fichier pour stocker l'heure de la dernière mise à jour (remplace la variable globale)
+FICHIER_LAST_UPDATE = os.path.join(DOSSIER_APP, "last_update.txt")
 
 # URL officielle de la FDJ
 URL_FDJ = "https://media.fdj.fr/generated/game/loto/nouveau_loto.zip"
@@ -341,17 +341,30 @@ def analyses():
 
 @app.route('/maj')
 def maj_donnees():
-    global DERNIERE_MAJ
     maintenant = time.time()
+    derniere_maj = 0
     
+    # ✅ SÉCURITÉ MULTI-PROCESSUS : Lecture du fichier de verrouillage
+    if os.path.exists(FICHIER_LAST_UPDATE):
+        try:
+            with open(FICHIER_LAST_UPDATE, "r") as f:
+                derniere_maj = float(f.read().strip())
+        except Exception as e:
+            print(f"Erreur lecture last_update : {e}")
+
     # Si la dernière mise à jour date de moins de 600 secondes (10 minutes)
-    if maintenant - DERNIERE_MAJ < 600:
-        temps_restant = int(600 - (maintenant - DERNIERE_MAJ))
+    if maintenant - derniere_maj < 600:
+        temps_restant = int(600 - (maintenant - derniere_maj))
         return f"Mise à jour déjà effectuée récemment. Réessayez dans {temps_restant} secondes.", 429
         
     if telecharger_donnees_fdj():
-        DERNIERE_MAJ = maintenant
-        
+        # ✅ SÉCURITÉ MULTI-PROCESSUS : Écriture de l'heure actuelle
+        try:
+            with open(FICHIER_LAST_UPDATE, "w") as f:
+                f.write(str(maintenant))
+        except Exception as e:
+            print(f"Erreur écriture last_update : {e}")
+            
     return redirect(url_for('accueil'))
 
 # --- NOUVELLES ROUTES POUR LA PWA ---
@@ -363,6 +376,7 @@ def serve_manifest():
 def serve_sw():
     return send_from_directory(DOSSIER_APP, 'sw.js', mimetype='application/javascript')
 # ------------------------------------
+
 
 @app.route('/googled650bff95eff2cfe.html')
 def google_verification():
