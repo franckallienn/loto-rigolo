@@ -1,0 +1,17 @@
+# Fichiers générés à l'exécution (Plesk)
+last_update.txt
+compteur.txt
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+
+# Environnements virtuels
+venv/
+.venv/
+env/
+
+# Fichiers système / IDE
+.DS_Store
